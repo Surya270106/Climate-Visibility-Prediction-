@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Climate Visibility Predictor</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #05080f;
+  --bg2: #080d1a;
+  --cyan: #00e5ff;
+  --cyan2: #00b4d8;
+  --accent: #7df9ff;
+  --warn: #ff6b35;
+  --card: rgba(255,255,255,0.03);
+  --border: rgba(0,229,255,0.12);
+  --text: #c8d8f0;
+  --dim: rgba(200,216,240,0.45);
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--text);font-family:'DM Mono',monospace;overflow-x:hidden;cursor:none}
+
+/* Custom cursor */
+#cursor{position:fixed;width:12px;height:12px;background:var(--cyan);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-50%,-50%);transition:transform .1s,background .2s;mix-blend-mode:screen}
+#cursor-ring{position:fixed;width:40px;height:40px;border:1px solid rgba(0,229,255,0.4);border-radius:50%;pointer-events:none;z-index:9998;transform:translate(-50%,-50%);transition:transform .25s cubic-bezier(.25,.46,.45,.94),width .3s,height .3s}
+
+/* ── HERO ── */
+#hero{position:relative;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;overflow:hidden;background:radial-gradient(ellipse 80% 60% at 50% 50%,#0d1f3c 0%,#05080f 70%)}
+#hero-canvas{position:absolute;inset:0;width:100%;height:100%}
+.hero-badge{font-family:'Syne',sans-serif;font-size:.65rem;letter-spacing:.3em;color:var(--cyan);border:1px solid var(--border);padding:.4rem 1.2rem;border-radius:20px;background:rgba(0,229,255,0.05);backdrop-filter:blur(8px);margin-bottom:2rem;animation:fadeUp .8s ease forwards}
+.hero-title{font-family:'Syne',sans-serif;font-size:clamp(3rem,8vw,7rem);font-weight:800;text-align:center;line-height:1.05;letter-spacing:-.02em;background:linear-gradient(135deg,#ffffff 0%,var(--cyan) 60%,var(--accent) 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:fadeUp .9s .15s ease both}
+.hero-sub{font-size:.78rem;letter-spacing:.15em;color:var(--dim);margin-top:1.5rem;text-align:center;max-width:480px;line-height:1.9;animation:fadeUp 1s .3s ease both}
+.scroll-hint{position:absolute;bottom:2.5rem;left:50%;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:.6rem;animation:fadeUp 1s .6s ease both}
+.scroll-hint span{font-size:.6rem;letter-spacing:.25em;color:var(--dim)}
+.scroll-arrow{width:28px;height:28px;border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center;animation:bounce 2s infinite}
+.scroll-arrow svg{width:12px;height:12px;stroke:var(--cyan)}
+
+/* ── SECTIONS ── */
+.section{padding:8rem 2rem;max-width:1200px;margin:0 auto;opacity:0;transform:translateY(40px);transition:opacity .8s ease,transform .8s ease}
+.section.visible{opacity:1;transform:none}
+.sec-label{font-size:.6rem;letter-spacing:.3em;color:var(--cyan);margin-bottom:1.2rem;font-family:'Syne',sans-serif}
+.sec-title{font-family:'Syne',sans-serif;font-size:clamp(1.8rem,4vw,3.2rem);font-weight:800;line-height:1.1;margin-bottom:1.5rem}
+
+/* ── WEATHER SCENES ── */
+#weather-section{padding:0;max-width:100%;background:#040710}
+.weather-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:1px;background:#0d1225}
+.weather-card{position:relative;height:340px;overflow:hidden;cursor:default}
+.weather-card canvas{width:100%;height:100%;display:block}
+.weather-label{position:absolute;bottom:1.5rem;left:1.8rem;font-family:'Syne',sans-serif;font-size:.65rem;letter-spacing:.3em;color:rgba(255,255,255,0.6)}
+.weather-title{position:absolute;top:1.5rem;left:1.8rem;font-family:'Syne',sans-serif;font-size:1.1rem;font-weight:700;color:white}
+
+/* ── WIND DYNAMICS ── */
+#wind-section{background:#040710;padding:0}
+.wind-wrap{position:relative;height:500px;overflow:hidden}
+#wind-canvas{width:100%;height:100%;display:block}
+.wind-stats{position:absolute;bottom:0;left:0;right:0;display:grid;grid-template-columns:repeat(3,1fr);background:rgba(5,8,15,0.85);backdrop-filter:blur(12px);border-top:1px solid var(--border)}
+.wind-stat{padding:1.4rem 2rem;border-right:1px solid var(--border)}
+.wind-stat:last-child{border-right:none}
+.wstat-label{font-size:.55rem;letter-spacing:.25em;color:var(--dim);margin-bottom:.4rem}
+.wstat-val{font-family:'Syne',sans-serif;font-size:1.8rem;font-weight:700;color:var(--cyan)}
+.wstat-sub{font-size:.6rem;color:var(--dim);margin-top:.2rem}
+.wind-section-header{padding:4rem 2rem 0;max-width:1200px;margin:0 auto}
+
+/* ── METRIC CARDS ── */
+#metrics-section{background:var(--bg2)}
+.metrics-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.5rem;margin-top:3rem}
+@media(max-width:768px){.metrics-grid{grid-template-columns:repeat(2,1fr)}.weather-grid{grid-template-columns:1fr}}
+.metric-card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2rem;position:relative;overflow:hidden;transition:border-color .3s,transform .3s}
+.metric-card:hover{border-color:rgba(0,229,255,0.35);transform:translateY(-4px)}
+.metric-card::before{content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(0,229,255,0.03) 0%,transparent 60%);pointer-events:none}
+.card-icon{width:40px;height:40px;margin-bottom:1.2rem;opacity:.8}
+.card-label{font-size:.55rem;letter-spacing:.25em;color:var(--dim);margin-bottom:.5rem}
+.card-val{font-family:'Syne',sans-serif;font-size:2.2rem;font-weight:700;color:#fff;line-height:1}
+.card-unit{font-size:.65rem;color:var(--dim);margin-top:.4rem}
+
+/* ── PREDICTOR ── */
+#predict-section{background:var(--bg)}
+.predict-grid{display:grid;grid-template-columns:1fr 1fr;gap:4rem;margin-top:3rem;align-items:start}
+@media(max-width:900px){.predict-grid{grid-template-columns:1fr}}
+.inputs-panel{display:flex;flex-direction:column;gap:1.2rem}
+.input-group{display:flex;flex-direction:column;gap:.5rem}
+.input-label{font-size:.6rem;letter-spacing:.2em;color:var(--dim)}
+.input-row{display:flex;align-items:center;gap:1rem;background:rgba(0,229,255,0.04);border:1px solid var(--border);border-radius:10px;padding:.9rem 1.2rem;transition:border-color .2s}
+.input-row:focus-within{border-color:rgba(0,229,255,0.4)}
+.input-row svg{flex-shrink:0;opacity:.5;width:18px;height:18px;stroke:var(--cyan)}
+.input-row input{background:none;border:none;outline:none;color:var(--text);font-family:'DM Mono',monospace;font-size:.9rem;width:100%}
+.input-row input::-webkit-inner-spin-button{-webkit-appearance:none}
+.predict-btn{margin-top:1rem;background:linear-gradient(135deg,var(--cyan2),var(--cyan));color:#05080f;border:none;border-radius:10px;padding:1.1rem;font-family:'Syne',sans-serif;font-size:.85rem;font-weight:700;letter-spacing:.15em;cursor:pointer;transition:transform .2s,box-shadow .2s}
+.predict-btn:hover{transform:translateY(-3px);box-shadow:0 12px 40px rgba(0,229,255,0.35)}
+
+/* result panel */
+.result-panel{display:flex;flex-direction:column;gap:2rem}
+.vis-meter-wrap{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:2.5rem}
+.vm-label{font-size:.6rem;letter-spacing:.25em;color:var(--dim);margin-bottom:1.5rem}
+.vm-value{font-family:'Syne',sans-serif;font-size:3.5rem;font-weight:800;color:#fff;line-height:1;margin-bottom:1.5rem}
+.vm-value span{font-size:1.2rem;color:var(--dim);font-weight:400;margin-left:.3rem}
+.vm-bar-track{height:6px;background:rgba(255,255,255,0.08);border-radius:3px;overflow:hidden;margin-bottom:.5rem}
+.vm-bar-fill{height:100%;width:0%;background:linear-gradient(90deg,#ff6b35,#ffd700,#00e5ff);border-radius:3px;transition:width 1.2s cubic-bezier(.22,1,.36,1)}
+.vm-range{display:flex;justify-content:space-between;font-size:.55rem;color:var(--dim)}
+.vis-alert{padding:1rem 1.2rem;border-radius:10px;font-size:.72rem;line-height:1.7;display:none}
+.vis-alert.warn{background:rgba(255,107,53,0.1);border:1px solid rgba(255,107,53,0.3);color:#ff9a72;display:block}
+.vis-alert.ok{background:rgba(0,229,255,0.07);border:1px solid var(--border);color:var(--cyan);display:block}
+.vis-scene{border-radius:16px;overflow:hidden;height:180px;position:relative}
+.vis-scene canvas{width:100%;height:100%;display:block}
+.vis-scene-label{position:absolute;bottom:.8rem;left:1rem;font-size:.6rem;letter-spacing:.2em;color:rgba(255,255,255,0.5)}
+
+/* ── FOOTER ── */
+footer{border-top:1px solid var(--border);padding:3rem 2rem;text-align:center;font-size:.6rem;letter-spacing:.15em;color:var(--dim)}
+
+/* ── ANIMATIONS ── */
+@keyframes fadeUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:none}}
+@keyframes bounce{0%,100%{transform:translateX(-50%) translateY(0)}50%{transform:translateX(-50%) translateY(6px)}}
+@keyframes pulse{0%,100%{opacity:.6}50%{opacity:1}}
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+
+<!-- ═══════════════ HERO ═══════════════ -->
+<section id="hero">
+  <canvas id="hero-canvas"></canvas>
+  <div class="hero-badge">● LIVE ATMOSPHERIC MODEL</div>
+  <h1 class="hero-title">Climate Visibility<br>Predictor</h1>
+  <p class="hero-sub">Real-time meteorological analysis powered by Random Forest.<br>Enter conditions, get precision visibility forecasts.</p>
+  <div class="scroll-hint">
+    <span>SCROLL TO EXPLORE</span>
+    <div class="scroll-arrow">
+      <svg viewBox="0 0 24 24" fill="none" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ WEATHER SCENES ═══════════════ -->
+<section id="weather-section">
+  <div class="weather-grid">
+    <div class="weather-card">
+      <canvas id="clear-canvas"></canvas>
+      <div class="weather-title">Clear Sky</div>
+      <div class="weather-label">HIGH VISIBILITY — 15+ KM</div>
+    </div>
+    <div class="weather-card">
+      <canvas id="storm-canvas"></canvas>
+      <div class="weather-title">Storm / Turbulence</div>
+      <div class="weather-label">CRITICAL — &lt; 2 KM</div>
+    </div>
+    <div class="weather-card">
+      <canvas id="rain-canvas"></canvas>
+      <div class="weather-title">Rain</div>
+      <div class="weather-label">MODERATE — 5–10 KM</div>
+    </div>
+    <div class="weather-card">
+      <canvas id="fog-canvas"></canvas>
+      <div class="weather-title">Fog</div>
+      <div class="weather-label">LOW — 0.5–3 KM</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ WIND DYNAMICS ═══════════════ -->
+<section id="wind-section">
+  <div class="wind-section-header section">
+    <div class="sec-label">WIND ANALYSIS</div>
+    <h2 class="sec-title">Wind<br>Dynamics</h2>
+    <p style="color:var(--dim);font-size:.75rem;line-height:1.9;max-width:420px">Real-time particle simulation of wind vectors at your input conditions. Each streak represents a flow trajectory through the atmospheric boundary layer.</p>
+  </div>
+  <div class="wind-wrap">
+    <canvas id="wind-canvas"></canvas>
+    <div class="wind-stats">
+      <div class="wind-stat">
+        <div class="wstat-label">SPEED</div>
+        <div class="wstat-val" id="ws-speed">15.0 km/h</div>
+        <div class="wstat-sub">moderate breeze</div>
+      </div>
+      <div class="wind-stat">
+        <div class="wstat-label">BEARING</div>
+        <div class="wstat-val" id="ws-bearing">180°</div>
+        <div class="wstat-sub" id="ws-bearing-sub">southerly flow</div>
+      </div>
+      <div class="wind-stat">
+        <div class="wstat-label">TURBULENCE INDEX</div>
+        <div class="wstat-val" id="ws-turb">0.31</div>
+        <div class="wstat-sub" id="ws-turb-sub">low</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ METRICS ═══════════════ -->
+<section id="metrics-section">
+  <div class="section">
+    <div class="sec-label">CONDITIONS OVERVIEW</div>
+    <h2 class="sec-title">Current<br>Parameters</h2>
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <svg class="card-icon" viewBox="0 0 40 40" fill="none" stroke="var(--cyan)" stroke-width="1.5">
+          <circle cx="20" cy="20" r="7"/>
+          <line x1="20" y1="2" x2="20" y2="7"/><line x1="20" y1="33" x2="20" y2="38"/>
+          <line x1="2" y1="20" x2="7" y2="20"/><line x1="33" y1="20" x2="38" y2="20"/>
+          <line x1="6.7" y1="6.7" x2="10.2" y2="10.2"/><line x1="29.8" y1="29.8" x2="33.3" y2="33.3"/>
+          <line x1="6.7" y1="33.3" x2="10.2" y2="29.8"/><line x1="29.8" y1="10.2" x2="33.3" y2="6.7"/>
+        </svg>
+        <div class="card-label">TEMPERATURE</div>
+        <div class="card-val" id="m-temp">20.0</div>
+        <div class="card-unit">degrees Celsius</div>
+      </div>
+      <div class="metric-card">
+        <svg class="card-icon" viewBox="0 0 40 40" fill="none" stroke="var(--cyan)" stroke-width="1.5">
+          <path d="M20 6 C20 6 10 20 10 27a10 10 0 0 0 20 0C30 20 20 6 20 6z"/>
+          <path d="M15 27 Q20 22 25 27" stroke-width="1" opacity=".5"/>
+        </svg>
+        <div class="card-label">HUMIDITY</div>
+        <div class="card-val" id="m-hum">0.65</div>
+        <div class="card-unit">ratio (0 — 1)</div>
+      </div>
+      <div class="metric-card">
+        <svg class="card-icon" viewBox="0 0 40 40" fill="none" stroke="var(--cyan)" stroke-width="1.5">
+          <path d="M4 20 Q12 12 20 20 Q28 28 36 20"/>
+          <path d="M4 28 Q12 20 20 28 Q28 36 36 28" opacity=".4"/>
+          <line x1="36" y1="20" x2="32" y2="16"/><line x1="36" y1="20" x2="32" y2="24"/>
+        </svg>
+        <div class="card-label">WIND SPEED</div>
+        <div class="card-val" id="m-wind">15.0</div>
+        <div class="card-unit">km / h</div>
+      </div>
+      <div class="metric-card">
+        <svg class="card-icon" viewBox="0 0 40 40" fill="none" stroke="var(--cyan)" stroke-width="1.5">
+          <circle cx="20" cy="20" r="14"/>
+          <circle cx="20" cy="20" r="2" fill="var(--cyan)"/>
+          <line x1="20" y1="6" x2="20" y2="12"/><line x1="20" y1="28" x2="20" y2="34"/>
+          <line x1="6" y1="20" x2="12" y2="20"/><line x1="28" y1="20" x2="34" y2="20"/>
+          <line x1="20" y1="20" x2="26" y2="14" stroke-width="2"/>
+        </svg>
+        <div class="card-label">WIND DIRECTION</div>
+        <div class="card-val" id="m-bearing">180</div>
+        <div class="card-unit">degrees bearing</div>
+      </div>
+      <div class="metric-card">
+        <svg class="card-icon" viewBox="0 0 40 40" fill="none" stroke="var(--cyan)" stroke-width="1.5">
+          <path d="M5 28 Q12 10 20 20 Q28 30 35 12"/>
+          <circle cx="5" cy="28" r="2" fill="var(--cyan)"/><circle cx="35" cy="12" r="2" fill="var(--cyan)"/>
+        </svg>
+        <div class="card-label">PRESSURE</div>
+        <div class="card-val" id="m-pres">1013</div>
+        <div class="card-unit">millibars</div>
+      </div>
+      <div class="metric-card">
+        <svg class="card-icon" viewBox="0 0 40 40" fill="none" stroke="var(--cyan)" stroke-width="1.5">
+          <circle cx="20" cy="20" r="14"/>
+          <circle cx="20" cy="20" r="8"/>
+          <circle cx="20" cy="20" r="3" fill="var(--cyan)" opacity=".6"/>
+          <line x1="20" y1="6" x2="20" y2="9"/><line x1="20" y1="31" x2="20" y2="34"/>
+          <line x1="6" y1="20" x2="9" y2="20"/><line x1="31" y1="20" x2="34" y2="20"/>
+        </svg>
+        <div class="card-label">VISIBILITY</div>
+        <div class="card-val" id="m-vis">—</div>
+        <div class="card-unit">predicted km</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════════ PREDICTOR ═══════════════ -->
+<section id="predict-section">
+  <div class="section">
+    <div class="sec-label">PREDICTION ENGINE</div>
+    <h2 class="sec-title">Enter<br>conditions</h2>
+    <p style="color:var(--dim);font-size:.75rem;line-height:1.9;margin-bottom:.5rem">Adjust values to simulate and predict visibility distance</p>
+    <div class="predict-grid">
+      <div class="inputs-panel">
+        <div class="input-group">
+          <div class="input-label">TEMPERATURE (°C)</div>
+          <div class="input-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><circle cx="12" cy="12" r="4"/><line x1="12" y1="2" x2="12" y2="5"/><line x1="12" y1="19" x2="12" y2="22"/><line x1="4.22" y1="4.22" x2="6.34" y2="6.34"/><line x1="17.66" y1="17.66" x2="19.78" y2="19.78"/><line x1="2" y1="12" x2="5" y2="12"/><line x1="19" y1="12" x2="22" y2="12"/><line x1="4.22" y1="19.78" x2="6.34" y2="17.66"/><line x1="17.66" y1="6.34" x2="19.78" y2="4.22"/></svg>
+            <input type="number" id="i-temp" value="20" min="-50" max="60" step="0.1">
+          </div>
+        </div>
+        <div class="input-group">
+          <div class="input-label">HUMIDITY (0.0 – 1.0)</div>
+          <div class="input-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/></svg>
+            <input type="number" id="i-hum" value="0.65" min="0" max="1" step="0.01">
+          </div>
+        </div>
+        <div class="input-group">
+          <div class="input-label">WIND SPEED (km/h)</div>
+          <div class="input-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><path d="M9.59 4.59A2 2 0 1 1 11 8H2m10.59 11.41A2 2 0 1 0 14 16H2m15.73-8.27A2.5 2.5 0 1 1 19.5 12H2"/></svg>
+            <input type="number" id="i-wind" value="15" min="0" max="250" step="0.1">
+          </div>
+        </div>
+        <div class="input-group">
+          <div class="input-label">WIND BEARING (°)</div>
+          <div class="input-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><circle cx="12" cy="12" r="10"/><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+            <input type="number" id="i-bear" value="180" min="0" max="360" step="1">
+          </div>
+        </div>
+        <div class="input-group">
+          <div class="input-label">PRESSURE (millibars)</div>
+          <div class="input-row">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="1.5"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+            <input type="number" id="i-pres" value="1013.25" min="800" max="1100" step="0.01">
+          </div>
+        </div>
+        <button class="predict-btn" onclick="runPrediction()">▶ PREDICT VISIBILITY</button>
+      </div>
+
+      <div class="result-panel">
+        <div class="vis-meter-wrap">
+          <div class="vm-label">PREDICTED VISIBILITY DISTANCE</div>
+          <div class="vm-value"><span id="r-vis">—</span> <span>km</span></div>
+          <div class="vm-bar-track"><div class="vm-bar-fill" id="vm-fill"></div></div>
+          <div class="vm-range"><span>0 km</span><span>5 km</span><span>10 km</span><span>15+ km</span></div>
+        </div>
+        <div class="vis-alert" id="vis-alert"></div>
+        <div class="vis-scene">
+          <canvas id="result-scene-canvas"></canvas>
+          <div class="vis-scene-label" id="result-scene-label">AWAITING INPUT</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div style="font-family:'Syne',sans-serif;font-size:.8rem;margin-bottom:.5rem">Climate Visibility Predictor</div>
+  Random Forest model · 5 meteorological features · Real-time heuristic inference
+</footer>
+
+<script>
+// ══════════════════════════════════════════
+//  CURSOR
+// ══════════════════════════════════════════
+const cur = document.getElementById('cursor');
+const curR = document.getElementById('cursor-ring');
+let mx=0,my=0,rx=0,ry=0;
+document.addEventListener('mousemove',e=>{mx=e.clientX;my=e.clientY;cur.style.left=mx+'px';cur.style.top=my+'px'});
+function animCursor(){rx+=(mx-rx)*.12;ry+=(my-ry)*.12;curR.style.left=rx+'px';curR.style.top=ry+'px';requestAnimationFrame(animCursor)}
+animCursor();
+
+// ══════════════════════════════════════════
+//  HERO PARTICLES
+// ══════════════════════════════════════════
+(function(){
+  const cv=document.getElementById('hero-canvas');
+  const ctx=cv.getContext('2d');
+  let W,H,particles=[];
+  function resize(){W=cv.width=window.innerWidth;H=cv.height=window.innerHeight}
+  resize();window.addEventListener('resize',resize);
+  for(let i=0;i<130;i++){
+    particles.push({
+      x:Math.random()*2000,y:Math.random()*1000,
+      len:Math.random()*80+30,speed:Math.random()*1.2+0.3,
+      opacity:Math.random()*0.35+0.05,
+      angle:Math.random()*0.3-0.05,
+      freq:Math.random()*0.003+0.001,phase:Math.random()*Math.PI*2,
+      thickness:Math.random()*1.2+0.2
+    })
+  }
+  let t=0;
+  function draw(){
+    ctx.clearRect(0,0,W,H);
+    t+=0.012;
+    particles.forEach(p=>{
+      p.x+=p.speed;
+      if(p.x>W+p.len)p.x=-p.len;
+      const dy=Math.sin(t*p.freq*100+p.phase)*25;
+      const x1=p.x,y1=p.y+dy;
+      const x2=p.x+Math.cos(p.angle)*p.len,y2=p.y+dy+Math.sin(p.angle)*p.len;
+      const grad=ctx.createLinearGradient(x1,y1,x2,y2);
+      grad.addColorStop(0,'rgba(0,229,255,0)');
+      grad.addColorStop(0.5,`rgba(0,229,255,${p.opacity})`);
+      grad.addColorStop(1,'rgba(0,229,255,0)');
+      ctx.strokeStyle=grad;ctx.lineWidth=p.thickness;
+      ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ══════════════════════════════════════════
+//  CLEAR SKY SCENE
+// ══════════════════════════════════════════
+(function(){
+  const cv=document.getElementById('clear-canvas');
+  const ctx=cv.getContext('2d');
+  let W,H;
+  function resize(){W=cv.width=cv.offsetWidth;H=cv.height=cv.offsetHeight}
+  resize();
+  const stars=Array.from({length:80},()=>({x:Math.random()*2000,y:Math.random()*600,r:Math.random()*1.2+.3,op:Math.random()}));
+  let t=0;
+  function draw(){
+    ctx.fillStyle='#06101e';ctx.fillRect(0,0,W,H);
+    // stars
+    stars.forEach(s=>{
+      s.op+=.01*(Math.random()-.5);s.op=Math.max(.1,Math.min(.8,s.op));
+      ctx.beginPath();ctx.arc(s.x%W,s.y%H,s.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(180,220,255,${s.op})`;ctx.fill();
+    });
+    // sun glow
+    const cx=W*.45,cy=H*.45;
+    const glow=ctx.createRadialGradient(cx,cy,0,cx,cy,100);
+    glow.addColorStop(0,'rgba(255,200,80,.9)');glow.addColorStop(.4,'rgba(255,160,40,.3)');glow.addColorStop(1,'rgba(255,120,0,0)');
+    ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,cy,100,0,Math.PI*2);ctx.fill();
+    // sun
+    const sg=ctx.createRadialGradient(cx,cy,0,cx,cy,30);
+    sg.addColorStop(0,'#fff8e1');sg.addColorStop(.5,'#ffcc44');sg.addColorStop(1,'#ff9900');
+    ctx.fillStyle=sg;ctx.beginPath();ctx.arc(cx,cy,30,0,Math.PI*2);ctx.fill();
+    // rays
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(t*.3);
+    for(let i=0;i<12;i++){
+      ctx.rotate(Math.PI/6);
+      const rg=ctx.createLinearGradient(35,0,90,0);
+      rg.addColorStop(0,'rgba(255,200,80,.5)');rg.addColorStop(1,'rgba(255,200,80,0)');
+      ctx.fillStyle=rg;
+      ctx.fillRect(35,-2,55,4);
+    }
+    ctx.restore();
+    t+=.005;requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ══════════════════════════════════════════
+//  STORM SCENE
+// ══════════════════════════════════════════
+(function(){
+  const cv=document.getElementById('storm-canvas');
+  const ctx=cv.getContext('2d');
+  let W,H;
+  function resize(){W=cv.width=cv.offsetWidth;H=cv.height=cv.offsetHeight}
+  resize();
+  const clouds=Array.from({length:6},()=>({x:Math.random()*2000,y:Math.random()*H*.5+20,r:Math.random()*60+40,speed:Math.random()*0.4+0.1}));
+  let flash=0,flashTimer=0,lightnings=[],lTimer=0;
+  function mkLightning(){
+    const lx=Math.random()*W;
+    const segs=[{x:lx,y:0}];
+    let cy=0;
+    while(cy<H*.7){const step=Math.random()*40+20;cy+=step;segs.push({x:segs[segs.length-1].x+(Math.random()-0.5)*60,y:cy})}
+    lightnings.push({segs,life:1,branch:Math.random()>.5});
+  }
+  let t=0;
+  function draw(){
+    ctx.fillStyle=`rgb(${8+flash},${10+flash},${20+flash})`;ctx.fillRect(0,0,W,H);
+    clouds.forEach(c=>{
+      c.x+=c.speed;if(c.x>W+100)c.x=-100;
+      const cg=ctx.createRadialGradient(c.x,c.y,0,c.x,c.y,c.r);
+      cg.addColorStop(0,'rgba(40,50,80,.85)');cg.addColorStop(1,'rgba(20,25,45,0)');
+      ctx.fillStyle=cg;ctx.beginPath();ctx.arc(c.x,c.y,c.r,0,Math.PI*2);ctx.fill();
+    });
+    // lightning
+    lTimer++;if(lTimer>80+Math.random()*120){lTimer=0;mkLightning();flash=60;flashTimer=6}
+    if(flashTimer>0){flashTimer--;flash=Math.max(0,flash-10)}else{flash=0}
+    lightnings.forEach((l,i)=>{
+      ctx.strokeStyle=`rgba(180,220,255,${l.life})`;ctx.lineWidth=l.life*2;
+      ctx.beginPath();l.segs.forEach((s,j)=>j===0?ctx.moveTo(s.x,s.y):ctx.lineTo(s.x,s.y));ctx.stroke();
+      if(l.branch){ctx.strokeStyle=`rgba(180,220,255,${l.life*.5})`;ctx.lineWidth=l.life;
+        const mid=l.segs[Math.floor(l.segs.length/2)];ctx.beginPath();ctx.moveTo(mid.x,mid.y);
+        ctx.lineTo(mid.x+80,mid.y+100);ctx.stroke();}
+      l.life-=.08;
+    });
+    lightnings=lightnings.filter(l=>l.life>0);
+    t+=.01;requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ══════════════════════════════════════════
+//  RAIN SCENE
+// ══════════════════════════════════════════
+(function(){
+  const cv=document.getElementById('rain-canvas');
+  const ctx=cv.getContext('2d');
+  let W,H;
+  function resize(){W=cv.width=cv.offsetWidth;H=cv.height=cv.offsetHeight}
+  resize();
+  const drops=Array.from({length:200},()=>({x:Math.random()*2000,y:Math.random()*800,speed:Math.random()*8+5,len:Math.random()*15+8,op:Math.random()*.5+.1}));
+  function draw(){
+    ctx.fillStyle='rgba(6,12,28,.85)';ctx.fillRect(0,0,W,H);
+    drops.forEach(d=>{
+      d.y+=d.speed;d.x-=d.speed*.3;
+      if(d.y>H){d.y=-d.len;d.x=Math.random()*W}
+      if(d.x<0)d.x=W;
+      const rg=ctx.createLinearGradient(d.x,d.y,d.x-d.len*.2,d.y+d.len);
+      rg.addColorStop(0,'rgba(100,180,255,0)');rg.addColorStop(.5,`rgba(100,180,255,${d.op})`);rg.addColorStop(1,'rgba(100,180,255,0)');
+      ctx.strokeStyle=rg;ctx.lineWidth=.8;
+      ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-d.len*.2,d.y+d.len);ctx.stroke();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ══════════════════════════════════════════
+//  FOG SCENE
+// ══════════════════════════════════════════
+(function(){
+  const cv=document.getElementById('fog-canvas');
+  const ctx=cv.getContext('2d');
+  let W,H;
+  function resize(){W=cv.width=cv.offsetWidth;H=cv.height=cv.offsetHeight}
+  resize();
+  const puffs=Array.from({length:18},()=>({x:Math.random()*2000,y:Math.random()*600,rx:Math.random()*140+80,ry:Math.random()*50+30,speed:Math.random()*.4+.1,op:Math.random()*.35+.05}));
+  let t=0;
+  function draw(){
+    ctx.fillStyle='#090f1c';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='rgba(150,180,220,.03)';ctx.fillRect(0,0,W,H);
+    puffs.forEach(p=>{
+      p.x+=p.speed;if(p.x>W+p.rx)p.x=-p.rx;
+      const fg=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.rx);
+      fg.addColorStop(0,`rgba(180,210,240,${p.op})`);fg.addColorStop(1,'rgba(180,210,240,0)');
+      ctx.fillStyle=fg;ctx.save();ctx.scale(1,p.ry/p.rx);ctx.beginPath();ctx.arc(p.x,p.y*p.rx/p.ry,p.rx,0,Math.PI*2);ctx.fill();ctx.restore();
+    });
+    t+=.01;requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ══════════════════════════════════════════
+//  WIND DYNAMICS (curl field)
+// ══════════════════════════════════════════
+(function(){
+  const cv=document.getElementById('wind-canvas');
+  const ctx=cv.getContext('2d');
+  let W,H,windSpeed=15,windBearing=180;
+  function resize(){W=cv.width=cv.offsetWidth;H=cv.height=400}
+  resize();window.addEventListener('resize',resize);
+  const N=220;
+  const pts=Array.from({length:N},()=>({x:Math.random()*3000,y:Math.random()*600,life:Math.random(),maxLife:Math.random()*.7+.3,hist:[]}));
+  let t=0;
+  function field(x,y){
+    const angle=(windBearing*Math.PI/180)+(Math.sin(x*.008+t)*0.4)+(Math.cos(y*.006+t*.7)*0.3);
+    const spd=(windSpeed/80)+.3;
+    return{dx:Math.cos(angle)*spd,dy:Math.sin(angle)*spd*.4};
+  }
+  function draw(){
+    ctx.fillStyle='rgba(4,7,16,.18)';ctx.fillRect(0,0,W,H);
+    t+=.008;
+    pts.forEach(p=>{
+      const f=field(p.x,p.y);
+      p.hist.push({x:p.x,y:p.y});
+      if(p.hist.length>18)p.hist.shift();
+      p.x+=f.dx*3;p.y+=f.dy*3;
+      p.life-=.008;
+      if(p.life<=0||p.x<0||p.x>W||p.y<0||p.y>H){
+        p.x=Math.random()*W;p.y=Math.random()*H;p.life=p.maxLife;p.hist=[];
+      }
+      if(p.hist.length<2)return;
+      const spd=Math.sqrt(f.dx*f.dx+f.dy*f.dy);
+      const r=Math.round(0+spd*80);const b=Math.round(200+spd*55);
+      ctx.strokeStyle=`rgba(${r},200,${b},${p.life*.6})`;
+      ctx.lineWidth=.9;ctx.beginPath();
+      p.hist.forEach((h,i)=>i===0?ctx.moveTo(h.x,h.y):ctx.lineTo(h.x,h.y));ctx.stroke();
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+  window._updateWind=function(speed,bearing){
+    windSpeed=speed;windBearing=bearing;
+    document.getElementById('ws-speed').textContent=speed.toFixed(1)+' km/h';
+    document.getElementById('ws-bearing').textContent=bearing+'°';
+    const dirs=['N','NE','E','SE','S','SW','W','NW'];
+    document.getElementById('ws-bearing-sub').textContent=dirs[Math.round(bearing/45)%8].toLowerCase()+'erly flow';
+    const turb=(speed/250*.6+(Math.abs(bearing-180)/180*.4)).toFixed(2);
+    document.getElementById('ws-turb').textContent=turb;
+    document.getElementById('ws-turb-sub').textContent=turb<0.2?'very low':turb<0.4?'low':turb<0.6?'moderate':'high';
+  };
+})();
+
+// ══════════════════════════════════════════
+//  RESULT SCENE CANVAS (mini)
+// ══════════════════════════════════════════
+let resultSceneType='clear';
+(function(){
+  const cv=document.getElementById('result-scene-canvas');
+  const ctx=cv.getContext('2d');
+  let W,H;
+  function resize(){W=cv.width=cv.offsetWidth;H=cv.height=cv.offsetHeight}
+  resize();
+  const drops=Array.from({length:80},()=>({x:Math.random()*600,y:Math.random()*200,speed:Math.random()*6+4,len:10,op:.3}));
+  const fogPuffs=Array.from({length:8},()=>({x:Math.random()*600,y:Math.random()*200,rx:100,ry:40,speed:.2,op:.25}));
+  const stars=Array.from({length:40},()=>({x:Math.random()*600,y:Math.random()*200,r:.6,op:Math.random()}));
+  let t=0,flash=0,fTimer=0;
+  function draw(){
+    const type=resultSceneType;
+    if(type==='clear'){
+      ctx.fillStyle='#06101e';ctx.fillRect(0,0,W,H);
+      stars.forEach(s=>{s.op+=.02*(Math.random()-.5);s.op=Math.max(.1,Math.min(.8,s.op));ctx.beginPath();ctx.arc(s.x,s.y,s.r,0,Math.PI*2);ctx.fillStyle=`rgba(200,230,255,${s.op})`;ctx.fill()});
+      const cx=W*.5,cy=H*.45;
+      const gl=ctx.createRadialGradient(cx,cy,0,cx,cy,60);gl.addColorStop(0,'rgba(255,200,80,.7)');gl.addColorStop(1,'rgba(255,120,0,0)');
+      ctx.fillStyle=gl;ctx.beginPath();ctx.arc(cx,cy,60,0,Math.PI*2);ctx.fill();
+      const sg=ctx.createRadialGradient(cx,cy,0,cx,cy,18);sg.addColorStop(0,'#fff8e1');sg.addColorStop(1,'#ffcc44');
+      ctx.fillStyle=sg;ctx.beginPath();ctx.arc(cx,cy,18,0,Math.PI*2);ctx.fill();
+      ctx.save();ctx.translate(cx,cy);ctx.rotate(t*.4);
+      for(let i=0;i<8;i++){ctx.rotate(Math.PI/4);const rg=ctx.createLinearGradient(22,0,55,0);rg.addColorStop(0,'rgba(255,200,80,.4)');rg.addColorStop(1,'transparent');ctx.fillStyle=rg;ctx.fillRect(22,-1.5,33,3)}
+      ctx.restore();
+    } else if(type==='rain'){
+      ctx.fillStyle='rgba(6,12,28,.8)';ctx.fillRect(0,0,W,H);
+      drops.forEach(d=>{d.y+=d.speed;d.x-=1.5;if(d.y>H){d.y=-10;d.x=Math.random()*W}
+        const rg=ctx.createLinearGradient(d.x,d.y,d.x-3,d.y+d.len);rg.addColorStop(0,'rgba(100,180,255,0)');rg.addColorStop(.5,`rgba(100,180,255,${d.op})`);rg.addColorStop(1,'rgba(100,180,255,0)');
+        ctx.strokeStyle=rg;ctx.lineWidth=.7;ctx.beginPath();ctx.moveTo(d.x,d.y);ctx.lineTo(d.x-3,d.y+d.len);ctx.stroke()});
+    } else if(type==='fog'){
+      ctx.fillStyle='#090f1c';ctx.fillRect(0,0,W,H);
+      fogPuffs.forEach(p=>{p.x+=p.speed;if(p.x>W+100)p.x=-100;
+        const fg=ctx.createRadialGradient(p.x,p.y,0,p.x,p.y,p.rx);fg.addColorStop(0,`rgba(180,210,240,${p.op})`);fg.addColorStop(1,'rgba(180,210,240,0)');
+        ctx.fillStyle=fg;ctx.save();ctx.scale(1,p.ry/p.rx);ctx.beginPath();ctx.arc(p.x,p.y*p.rx/p.ry,p.rx,0,Math.PI*2);ctx.fill();ctx.restore()});
+    } else if(type==='storm'){
+      ctx.fillStyle=`rgb(${8+flash},${10+flash},${20+flash})`;ctx.fillRect(0,0,W,H);
+      if(fTimer>0){fTimer--;flash=Math.max(0,flash-15)}else if(Math.random()<.01){flash=80;fTimer=4;
+        ctx.strokeStyle='rgba(200,230,255,.9)';ctx.lineWidth=1.5;ctx.beginPath();const lx=Math.random()*W;let ly=0;ctx.moveTo(lx,ly);
+        while(ly<H){ly+=Math.random()*30+15;ctx.lineTo(lx+(Math.random()-.5)*40,ly)}ctx.stroke()}else flash=0;
+    }
+    t+=.005;requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ══════════════════════════════════════════
+//  REAL ML MODEL via Flask /predict
+// ══════════════════════════════════════════
+function updateUI(temp,hum,wind,bear,pres,vis){
+  // Metric cards
+  document.getElementById('m-temp').textContent=temp.toFixed(1);
+  document.getElementById('m-hum').textContent=hum.toFixed(2);
+  document.getElementById('m-wind').textContent=wind.toFixed(1);
+  document.getElementById('m-bearing').textContent=Math.round(bear);
+  document.getElementById('m-pres').textContent=Math.round(pres);
+  document.getElementById('m-vis').textContent=vis.toFixed(2);
+
+  // Wind canvas
+  window._updateWind(wind,bear);
+
+  // Result panel
+  document.getElementById('r-vis').textContent=vis.toFixed(2);
+  const pct=Math.min(100,(vis/15)*100);
+  document.getElementById('vm-fill').style.width=pct+'%';
+
+  // Alert
+  const alertEl=document.getElementById('vis-alert');
+  if(vis<5){
+    alertEl.className='vis-alert warn';
+    alertEl.textContent='⚠ Low visibility predicted. Poor conditions for travel. Proceed with extreme caution.';
+  } else {
+    alertEl.className='vis-alert ok';
+    alertEl.textContent='✓ Visibility within acceptable range. Conditions suitable for standard operations.';
+  }
+
+  // Result scene
+  const lbl=document.getElementById('result-scene-label');
+  if(hum>0.9&&wind>25){resultSceneType='storm';lbl.textContent='STORM CONDITIONS'}
+  else if(hum>0.85){resultSceneType='fog';lbl.textContent='FOG CONDITIONS'}
+  else if(hum>0.7||wind>20){resultSceneType='rain';lbl.textContent='RAIN CONDITIONS'}
+  else{resultSceneType='clear';lbl.textContent='CLEAR CONDITIONS'}
+}
+
+async function runPrediction(){
+  const temp=parseFloat(document.getElementById('i-temp').value)||20;
+  const hum=parseFloat(document.getElementById('i-hum').value)||0.65;
+  const wind=parseFloat(document.getElementById('i-wind').value)||15;
+  const bear=parseFloat(document.getElementById('i-bear').value)||180;
+  const pres=parseFloat(document.getElementById('i-pres').value)||1013.25;
+
+  // Show loading state on button
+  const btn=document.querySelector('.predict-btn');
+  const orig=btn.textContent;
+  btn.textContent='⏳ PREDICTING...';
+  btn.disabled=true;
+
+  try {
+    const res=await fetch('/predict',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        temperature:temp,humidity:hum,wind_speed:wind,
+        wind_bearing:bear,pressure:pres
+      })
+    });
+    if(!res.ok)throw new Error(`Server error ${res.status}`);
+    const data=await res.json();
+    if(data.error)throw new Error(data.error);
+    updateUI(temp,hum,wind,bear,pres,data.visibility_km);
+  } catch(err){
+    // Fallback to heuristic if server unreachable
+    console.warn('Flask not reachable, using heuristic:',err.message);
+    let vis=15;
+    vis-=hum*8;if(temp<0)vis-=2;if(temp>35)vis-=1;
+    vis-=(wind/100)*3;vis-=Math.abs(pres-1013)*.03;
+    if(hum>0.9&&wind>30)vis-=3;
+    vis=Math.max(0.1,Math.min(15,vis));
+    updateUI(temp,hum,wind,bear,pres,vis);
+    document.getElementById('vis-alert').className='vis-alert warn';
+    document.getElementById('vis-alert').textContent='⚠ Running in offline mode (Flask server not detected). Using heuristic estimate.';
+  } finally {
+    btn.textContent=orig;btn.disabled=false;
+  }
+}
+
+// ══════════════════════════════════════════
+//  SCROLL REVEALS
+// ══════════════════════════════════════════
+const observer=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible')}});
+},{threshold:.12});
+document.querySelectorAll('.section').forEach(s=>observer.observe(s));
+
+// init wind stats display
+window._updateWind(15,180);
+</script>
+</body>
+</html>
